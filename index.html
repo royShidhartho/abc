@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0;margin:0}
-html,body{height:100%}
+html,body{height:100%}html{background:#1c2760}body{height:var(--fit,100%)}
 body{--sky:#ffcb3d;--ink:#1c2760;color-scheme:light;background:var(--sky);color:var(--ink);
   font:700 18px/1.35 Andika,"Chalkboard SE","Comic Sans MS",sans-serif;
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;transition:background .6s;
@@ -78,7 +78,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab;touch-a
   dialog{width:min(86vw,620px);padding:40px}dialog h2{font-size:46px}dialog p{font-size:28px}dialog button{min-height:80px;font-size:28px;border-radius:40px}
 }
 /* Upright screens: keep the letters clear of the browser's own bar at the bottom. */
-@media(orientation:portrait){#keys{padding-bottom:9vh}}
+@media(orientation:portrait){#keys{padding-bottom:max(14px,1.5vh)}}
 @media(orientation:portrait) and (max-width:900px){h1{display:none}#count{flex:1}}
 /* Older browsers without container units */
 @supports not (container-type:size){
@@ -91,6 +91,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab;touch-a
 }
 @supports not (container-type:size){@media(orientation:portrait),(max-width:640px){#stage{--u:.93vw;--ph:19vh}}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#full{width:60px;padding:0!important;display:grid;place-items:center}#full[hidden]{display:none}#full svg{width:26px;height:26px}@media(max-width:640px){#full{display:none}}
 #reset svg{width:22px;height:22px;display:none}
 dialog{margin:auto;border:0;border-radius:32px;padding:28px 30px;background:#fff;color:var(--ink);text-align:center;width:min(92vw,440px)}
 dialog::backdrop{background:#1c2760b3}
@@ -106,6 +107,7 @@ dialog #keep{background:#e8265e;color:#fff}
   <span id="count"></span>
   <button id="again">Say it again</button>
   <button id="mute" aria-pressed="false">Sound on</button>
+  <button id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   <button id="reset" aria-label="Start over"><span>Start over</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 3v5.5h5.5"/></svg></button>
 </header>
 <dialog id="sure" aria-labelledby="sureT"><h2 id="sureT">Start over?</h2><p id="sureP"></p><button id="keep" autofocus>Keep playing</button><button id="wipe">Yes, start over</button></dialog>
@@ -756,6 +758,19 @@ const surprise=()=>press(LETTERS[Math.random()*26|0]);
 $('surprise').onclick=surprise;
 $('again').onclick=()=>now?show(now):surprise();
 $('mute').onclick=()=>{muted=!muted;if(muted)hush();$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
+/* Fit the game to what can be seen. Some browsers (Samsung's fridge) lay their bars over the page and still
+   report the full height; there about 83% of the screen is really visible, so stay inside 81% of it. */
+const page=document.documentElement,fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function fit(){
+  let h=Math.min(innerHeight,window.visualViewport&&visualViewport.scale==1?visualViewport.height:1e9);
+  const a=Math.max(screen.width,screen.height),b=Math.min(screen.width,screen.height),full=innerWidth*a/b;
+  if(innerHeight>innerWidth&&navigator.maxTouchPoints&&/Android|Tizen|Samsung|Linux/i.test(navigator.userAgent)&&!fsOn()&&!matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches&&h>full*.86)h=full*.81;
+  document.body.style.setProperty('--fit',Math.round(h)+'px');
+}
+addEventListener('resize',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>{fit();$('full').setAttribute('aria-label',fsOn()?'Leave full screen':'Full screen')});
+fit();
+if(document.fullscreenEnabled||document.webkitFullscreenEnabled){$('full').hidden=false;$('full').onclick=()=>{const p=fsOn()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(page.requestFullscreen||page.webkitRequestFullscreen).call(page);p&&p.catch&&p.catch(()=>{})}}
 /* Start over: asks first, so a stray tap can't wipe the collection. */
 const hello=$('hello');
 $('reset').onclick=()=>{$('sureP').textContent=found.size?`Your ${found.size} found ${found.size==1?'thing goes':'things go'} back into hiding, ready to find again.`:'Go back to the first screen.';$('sure').showModal()};
